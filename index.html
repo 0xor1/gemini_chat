@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini API Chat (Collapsible)</title>
+    <title>Gemini API Chat (Overlay Controls)</title>
     <style>
         /* --- Ultra Dark Theme Variables (Inspired by official app) --- */
         :root {
@@ -43,19 +43,25 @@
             overflow: hidden; /* Prevent body scroll */
         }
 
-        /* --- Header & Controls --- */
+        /* --- Header & Controls (Overlay version) --- */
         header {
             background-color: var(--header-bg-color);
             border-bottom: 1px solid var(--border-color);
-            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-            position: relative;
-            transition: max-height 0.3s ease-in-out;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5); /* Stronger shadow for overlay */
+            position: absolute; /* Position absolutely to overlay content */
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 100; /* Ensure it's on top of chat */
+            transition: max-height 0.3s ease-in-out, box-shadow 0.3s;
             overflow: hidden;
             max-height: 500px; /* Expanded state height */
+            box-sizing: border-box;
         }
         
         header.collapsed {
-            max-height: 45px; /* Collapsed state height (just the handle) */
+            max-height: 45px; /* Collapsed state height */
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3); /* Less shadow when collapsed */
         }
 
         #controls-content {
@@ -75,6 +81,7 @@
             padding: 0 15px;
             cursor: pointer;
             border-bottom: 1px solid var(--border-color);
+            box-sizing: border-box;
         }
         #collapse-handle:hover { background-color: rgba(255,255,255,0.1); }
         
@@ -156,6 +163,7 @@
             transition: background-color 0.2s, color 0.2s;
             height: 35px;
             width: 35px;
+            box-sizing: border-box;
         }
         
         .icon-btn:hover { background-color: rgba(255,255,255,0.1); color: white; }
@@ -169,21 +177,25 @@
         }
 
 
-        /* --- Chat Area --- */
+        /* --- Chat Area (Padded for overlay header) --- */
         #chat-container {
             flex-grow: 1;
-            padding: 20px 40px; /* More padding on sides */
+            padding: 20px 40px; /* Standard padding */
+            padding-top: 60px; /* Extra padding at top to account for collapsed header overlay */
             overflow-y: auto; /* Enable scrolling */
             display: flex;
             flex-direction: column;
-            gap: 25px; /* Larger gap between messages */
+            gap: 25px;
             background-color: var(--chat-bg-color);
+            box-sizing: border-box;
+            position: relative;
+            z-index: 1; /* Behind header */
         }
 
         .message {
-            max-width: 75%; /* Slightly narrower for better readability */
+            max-width: 75%;
             padding: 16px 20px;
-            border-radius: 18px; /* Larger border radius */
+            border-radius: 18px;
             line-height: 1.6;
             word-wrap: break-word;
             position: relative;
@@ -195,14 +207,14 @@
             align-self: flex-end;
             background-color: var(--user-bubble-bg);
             color: var(--user-bubble-text);
-            border-bottom-right-radius: 4px; /* Pointy tail */
+            border-bottom-right-radius: 4px;
         }
 
         .model-message {
             align-self: flex-start;
             background-color: var(--model-bubble-bg);
             color: var(--model-bubble-text);
-            border-top-left-radius: 4px; /* Pointy tail */
+            border-top-left-radius: 4px;
         }
 
         .error-message {
@@ -270,6 +282,8 @@
             display: flex;
             gap: 15px;
             align-items: flex-start;
+            box-sizing: border-box;
+            z-index: 2; /* Above chat */
         }
 
         #user-input {
@@ -283,6 +297,7 @@
             background-color: var(--input-bg-color);
             color: var(--text-color);
             font-size: 1rem;
+            box-sizing: border-box;
         }
 
         #user-input:focus {
@@ -302,6 +317,7 @@
             font-weight: 600;
             font-size: 1rem;
             transition: background-color 0.2s;
+            box-sizing: border-box;
         }
 
         #send-btn:hover {
@@ -318,14 +334,14 @@
         #markdown-loading {
             display: none;
             position: fixed;
-            top: 60px; /* Below collapsed header */
+            top: 60px; /* Positioned below the collapsed header handle */
             right: 10px;
             background-color: var(--info-bg-color);
             color: var(--info-text-color);
             padding: 5px 10px;
             border-radius: 4px;
             font-size: 0.8rem;
-            z-index: 1000;
+            z-index: 1001; /* On top of everything */
             box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
     </style>
@@ -334,7 +350,7 @@
 
 <div id="markdown-loading">Rendering...</div>
 
-<header id="app-header">
+<header id="app-header" class="collapsed"> <!-- Start collapsed -->
     <div id="collapse-handle" onclick="toggleHeader()">
         <div id="header-title">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--accent-color)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><circle cx="12" cy="12" r="5"/></svg>
@@ -355,6 +371,7 @@
         <div class="control-group">
             <label for="history-count-input">Context Window:</label>
             <input type="number" id="history-count-input" value="4" min="0" step="1" />
+            <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
         </div>
         <div class="control-group">
             <label for="model-select">Select Model:</label>
@@ -396,13 +413,13 @@
     const appHeader = document.getElementById('app-header');
 
     // --- Local Storage Keys ---
-    const STORAGE_KEY_API_KEY = 'gemini_api_key_col_v1';
-    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_col_v1';
-    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_col_v1';
-    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_col_v1';
-    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_col_v1';
-    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_col_v1';
-    const STORAGE_KEY_HEADER_COLLAPSED = 'gemini_header_collapsed_col_v1';
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_ovl_v1';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_ovl_v1';
+    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_ovl_v1';
+    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_ovl_v1';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_ovl_v1';
+    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_ovl_v1';
+    const STORAGE_KEY_HEADER_COLLAPSED = 'gemini_header_collapsed_ovl_v1';
 
 
     // Array to store chat history for context (in memory)
@@ -423,13 +440,15 @@
         const isCollapsed = appHeader.classList.contains('collapsed');
         localStorage.setItem(STORAGE_KEY_HEADER_COLLAPSED, isCollapsed);
         
-        // Adjust loading indicator position based on header state
-        markdownLoading.style.top = isCollapsed ? '60px' : (appHeader.offsetHeight + 10) + 'px';
+        // Adjust chat top padding so content isn't hidden under the expanded header
+        chatContainer.style.paddingTop = isCollapsed ? '60px' : (appHeader.offsetHeight + 20) + 'px';
     }
     
     // Load collapsed state on init
     if (localStorage.getItem(STORAGE_KEY_HEADER_COLLAPSED) === 'true') {
         appHeader.classList.add('collapsed');
+    } else {
+        appHeader.classList.remove('collapsed'); // Ensure expanded if not set
     }
 
 
@@ -452,8 +471,8 @@
             }
         }
         
-        // Set initial loading indicator position
-        markdownLoading.style.top = appHeader.classList.contains('collapsed') ? '60px' : (appHeader.offsetHeight + 10) + 'px';
+        // Set initial chat top padding based on header state
+        chatContainer.style.paddingTop = appHeader.classList.contains('collapsed') ? '60px' : (appHeader.offsetHeight + 20) + 'px';
     }
     loadSettings();
 
@@ -590,13 +609,13 @@
 
         if (!apiKey) {
             appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
-            // Auto-collapse to show error
+            // Auto-expand to show error
             if(appHeader.classList.contains('collapsed')) toggleHeader();
             return;
         }
         if (!model) {
             appendMessage('Error', 'Please ensure models are listed and select one from the dropdown menu.', 'error');
-             // Auto-collapse to show error
+             // Auto-expand to show error
             if(appHeader.classList.contains('collapsed')) toggleHeader();
             return;
         }
