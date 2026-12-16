@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini API Chat (Markdown)</title>
+    <title>Gemini API Chat (Collapsible)</title>
     <style>
         /* --- Ultra Dark Theme Variables (Inspired by official app) --- */
         :root {
@@ -40,17 +40,60 @@
             height: 100vh;
             background-color: var(--bg-color);
             color: var(--text-color);
+            overflow: hidden; /* Prevent body scroll */
         }
 
         /* --- Header & Controls --- */
         header {
             background-color: var(--header-bg-color);
-            padding: 15px;
             border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            position: relative;
+            transition: max-height 0.3s ease-in-out;
+            overflow: hidden;
+            max-height: 500px; /* Expanded state height */
+        }
+        
+        header.collapsed {
+            max-height: 45px; /* Collapsed state height (just the handle) */
+        }
+
+        #controls-content {
+            padding: 15px;
             display: flex;
             flex-direction: column;
             gap: 10px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        
+        /* Collapse Handle */
+        #collapse-handle {
+            height: 45px;
+            background-color: rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+        }
+        #collapse-handle:hover { background-color: rgba(255,255,255,0.1); }
+        
+        #header-title {
+            font-weight: 600;
+            color: var(--accent-color);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #collapse-icon {
+            font-size: 1.2rem;
+            line-height: 1;
+            transition: transform 0.3s;
+        }
+        header.collapsed #collapse-icon {
+            transform: rotate(180deg); /* Point up when collapsed */
         }
 
         .control-group {
@@ -275,7 +318,7 @@
         #markdown-loading {
             display: none;
             position: fixed;
-            top: 10px;
+            top: 60px; /* Below collapsed header */
             right: 10px;
             background-color: var(--info-bg-color);
             color: var(--info-text-color);
@@ -283,51 +326,54 @@
             border-radius: 4px;
             font-size: 0.8rem;
             z-index: 1000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
         }
     </style>
 </head>
 <body>
 
-<div id="markdown-loading">Loading Markdown...</div>
+<div id="markdown-loading">Rendering...</div>
 
-<header>
-    <div class="control-group">
-        <label for="api-key-input">Gemini API Key:</label>
-        <input type="text" id="api-key-input" placeholder="Paste your API Key here" />
+<header id="app-header">
+    <div id="collapse-handle" onclick="toggleHeader()">
+        <div id="header-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--accent-color)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/><circle cx="12" cy="12" r="5"/></svg>
+            Gemini Chat Controls
+        </div>
+        <div id="collapse-icon">▼</div>
     </div>
-    <div class="control-group">
-        <label for="system-prompt-input">System Prompt:</label>
-        <input type="text" id="system-prompt-input" value="You are a helpful assistant." placeholder="Enter system prompt..." />
-    </div>
-    <div class="control-group">
-        <label for="history-count-input">Context Window:</label>
-        <input type="number" id="history-count-input" value="4" min="0" step="1" />
-        <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
-    </div>
-    <div class="control-group">
-        <label for="model-select">Select Model:</label>
-        <div class="model-select-container">
-            <select id="model-select">
-                <option value="" disabled selected>Enter API Key to list models</option>
-            </select>
-            <button id="refresh-models-btn" class="icon-btn" title="Refresh model list" onclick="refreshModels(true)">
-                <!-- Refresh Icon (SVG) -->
-                <svg class="icon-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
-            </button>
+    
+    <div id="controls-content">
+        <div class="control-group">
+            <label for="api-key-input">Gemini API Key:</label>
+            <input type="text" id="api-key-input" placeholder="Paste your API Key here" />
+        </div>
+        <div class="control-group">
+            <label for="system-prompt-input">System Prompt:</label>
+            <input type="text" id="system-prompt-input" value="You are a helpful assistant." placeholder="Enter system prompt..." />
+        </div>
+        <div class="control-group">
+            <label for="history-count-input">Context Window:</label>
+            <input type="number" id="history-count-input" value="4" min="0" step="1" />
+            <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
+        </div>
+        <div class="control-group">
+            <label for="model-select">Select Model:</label>
+            <div class="model-select-container">
+                <select id="model-select">
+                    <option value="" disabled selected>Enter API Key to list models</option>
+                </select>
+                <button id="refresh-models-btn" class="icon-btn" title="Refresh model list" onclick="refreshModels(true)">
+                    <!-- Refresh Icon (SVG) -->
+                    <svg class="icon-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                </button>
+            </div>
         </div>
     </div>
 </header>
 
 <div id="chat-container">
-    <!-- Messages will appear here -->
-    <div class="model-message">
-        <strong>System</strong>
-        Welcome to the Gemini API Chat (Markdown enabled)! <br><br>
-        1. Paste your API Key above. <br>
-        2. Your available models will load and save automatically. <br>
-        3. Your settings and drafts are also saved. <br><br>
-        Model output will now be formatted using Markdown.
-    </div>
+    <!-- Messages will appear here. Initial message removed. -->
 </div>
 
 <div id="input-area">
@@ -348,14 +394,16 @@
     const modelSelect = document.getElementById('model-select');
     const refreshModelsBtn = document.getElementById('refresh-models-btn');
     const markdownLoading = document.getElementById('markdown-loading');
+    const appHeader = document.getElementById('app-header');
 
     // --- Local Storage Keys ---
-    const STORAGE_KEY_API_KEY = 'gemini_api_key_md_v1';
-    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_md_v1';
-    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_md_v1';
-    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_md_v1';
-    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_md_v1';
-    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_md_v1';
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_col_v1';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_col_v1';
+    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_col_v1';
+    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_col_v1';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_col_v1';
+    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_col_v1';
+    const STORAGE_KEY_HEADER_COLLAPSED = 'gemini_header_collapsed_col_v1';
 
 
     // Array to store chat history for context (in memory)
@@ -365,12 +413,25 @@
     marked.setOptions({
         gfm: true, // GitHub Flavored Markdown
         breaks: true, // Convert '\n' to <br>
-        sanitize: false, // Allow HTML in output (use with caution if inputs are untrusted)
-        highlight: function(code, lang) {
-            // Basic highlighting placeholder (optional: integrate highlight.js for real colors)
-            return code; 
-        }
+        sanitize: false, // Allow HTML in output
+        highlight: function(code, lang) { return code; }
     });
+
+
+    // --- Header Collapse Logic ---
+    function toggleHeader() {
+        appHeader.classList.toggle('collapsed');
+        const isCollapsed = appHeader.classList.contains('collapsed');
+        localStorage.setItem(STORAGE_KEY_HEADER_COLLAPSED, isCollapsed);
+        
+        // Adjust loading indicator position based on header state
+        markdownLoading.style.top = isCollapsed ? '60px' : (appHeader.offsetHeight + 10) + 'px';
+    }
+    
+    // Load collapsed state on init
+    if (localStorage.getItem(STORAGE_KEY_HEADER_COLLAPSED) === 'true') {
+        appHeader.classList.add('collapsed');
+    }
 
 
     // --- Initialization: Load settings and models from Local Storage ---
@@ -380,7 +441,7 @@
         historyCountInput.value = localStorage.getItem(STORAGE_KEY_HISTORY_COUNT) || '4';
         userInput.value = localStorage.getItem(STORAGE_KEY_INPUT_DRAFT) || '';
         
-        // 1. Load saved models if they exist
+        // Load saved models if they exist
         const savedModels = localStorage.getItem(STORAGE_KEY_AVAILABLE_MODELS);
         if (savedModels) {
             try {
@@ -391,6 +452,9 @@
                 localStorage.removeItem(STORAGE_KEY_AVAILABLE_MODELS); // Clear bad data
             }
         }
+        
+        // Set initial loading indicator position
+        markdownLoading.style.top = appHeader.classList.contains('collapsed') ? '60px' : (appHeader.offsetHeight + 10) + 'px';
     }
     loadSettings();
 
@@ -417,14 +481,13 @@
         const lastWorkingModel = localStorage.getItem(STORAGE_KEY_LAST_WORKING_MODEL);
         modelSelect.innerHTML = '<option value="" disabled selected>Select a model...</option>'; // Reset options
 
-        // 1. Filter models to show only those supporting generateContent
+        // Filter models to show only those supporting generateContent
         const chatModels = models.filter(model => 
             model.supportedGenerationMethods && 
             model.supportedGenerationMethods.includes('generateContent')
         );
 
-        // Sort alphabetically
-        chatModels.sort((a, b) => a.displayName.localeCompare(b.displayName));
+        chatModels.sort((a, b) => a.displayName.localeCompare(b.displayName)); // Sort alphabetically
 
         chatModels.forEach(model => {
             const option = document.createElement('option');
@@ -487,7 +550,7 @@
                 if (force) {
                     const availableCount = modelSelect.options.length - 1;
                     appendMessage('System', `Successfully refreshed model list. (${availableCount} models available for generation).`, 'model');
-                    console.log('Full API Model List:', data.models); // Log to console for debugging
+                    console.log('Full API Model List:', data.models);
                 }
 
             } else {
@@ -523,15 +586,19 @@
         const apiKey = apiKeyInput.value.trim();
         const text = userInput.value.trim();
         const systemPrompt = systemPromptInput.value.trim();
-        const model = modelSelect.value; // Get selected model from dropdown
+        const model = modelSelect.value;
         const historyTurns = parseInt(historyCountInput.value) || 0;
 
         if (!apiKey) {
             appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
+            // Auto-collapse to show error
+            if(appHeader.classList.contains('collapsed')) toggleHeader();
             return;
         }
         if (!model) {
             appendMessage('Error', 'Please ensure models are listed and select one from the dropdown menu.', 'error');
+             // Auto-collapse to show error
+            if(appHeader.classList.contains('collapsed')) toggleHeader();
             return;
         }
         if (!text) return;
@@ -539,17 +606,17 @@
         // 1. Add user message to UI
         appendMessage('You', text, 'user');
         userInput.value = ''; // Clear input
-        localStorage.removeItem(STORAGE_KEY_INPUT_DRAFT); // Clear draft on send
+        localStorage.removeItem(STORAGE_KEY_INPUT_DRAFT);
         sendBtn.disabled = true;
         sendBtn.textContent = 'Thinking...';
-        modelSelect.disabled = true; // Disable controls during request
+        modelSelect.disabled = true;
         refreshModelsBtn.disabled = true;
         historyCountInput.disabled = true;
 
-        // 2. Construct the conversation history based on settings
+        // 2. Construct the conversation history
         const relevantHistory = chatHistory.slice(-historyTurns * 2); 
 
-        // 3. Construct the payload using the dedicated top-level system_instruction field
+        // 3. Construct the payload
         const requestBody = {
             contents: relevantHistory.concat([{ role: 'user', parts: [{ text: text }] }])
         };
@@ -586,7 +653,7 @@
             if (data.candidates && data.candidates[0].content.parts[0].text) {
                 const modelText = data.candidates[0].content.parts[0].text;
                 
-                // 5. Add model response to UI (now formatted with Markdown)
+                // 5. Add model response to UI
                 appendMessage('Gemini', modelText, 'model');
 
                 // 6. Update internal history
@@ -625,18 +692,15 @@
         const textContent = document.createElement('div');
         
         if (type === 'model') {
-            // Render Markdown for model messages
             markdownLoading.style.display = 'block';
             try {
-                // Use marked.js to parse the text content into an HTML string
                 textContent.innerHTML = marked.parse(text);
             } catch (e) {
                 console.error('Markdown Parsing Error:', e);
-                textContent.textContent = text; // Fallback to raw text if parsing fails
+                textContent.textContent = text;
             }
             markdownLoading.style.display = 'none';
         } else {
-            // Just use textContent for user messages and errors to avoid XSS or formatting issues
             textContent.textContent = text;
         }
         
