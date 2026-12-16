@@ -3,37 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini API Chat (Persistent Models)</title>
+    <title>Gemini API Chat (Markdown)</title>
     <style>
-        /* --- Dark Theme Variables --- */
+        /* --- Ultra Dark Theme Variables (Inspired by official app) --- */
         :root {
-            --bg-color: #121212;
-            --chat-bg-color: #1e1e1e;
-            --header-bg-color: #252525;
-            --text-color: #e0e0e0;
-            --secondary-text-color: #aaaaaa;
+            --bg-color: #131314; /* Very dark gray/near black */
+            --chat-bg-color: #131314;
+            --header-bg-color: #1e1f20; /* Slightly lighter for header */
+            --text-color: #e3e3e3; /* Off-white text */
+            --secondary-text-color: #a8c7fa; /* Light blue for labels/secondary */
             
-            --user-bubble-bg: #004d40; /* Dark teal */
-            --user-bubble-text: #e0f2f1;
+            --user-bubble-bg: #1e1f20; /* Dark bubble for user */
+            --user-bubble-text: #e3e3e3;
             
-            --model-bubble-bg: #2c2c2c;
-            --model-bubble-text: #e0e0e0;
+            --model-bubble-bg: #1e1f20; /* Same dark bubble for model */
+            --model-bubble-text: #e3e3e3;
             
             --error-bubble-bg: #b71c1c;
             --error-bubble-text: #ffcdd2;
             
             --border-color: #333;
-            --input-bg-color: #2a2a2a;
-            --accent-color: #00bcd4; /* Cyan accent */
-            --accent-hover-color: #26c6da;
+            --input-bg-color: #1e1f20;
+            --accent-color: #a8c7fa; /* Light blue accent */
+            --accent-hover-color: #c2e7ff;
             
-            --code-bg-color: #333;
+            --code-bg-color: #2a2a2a;
             --info-bg-color: #fff3cd;
             --info-text-color: #856404;
         }
 
         body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            font-family: 'Google Sans', Roboto, Helvetica, Arial, sans-serif;
             margin: 0;
             display: flex;
             flex-direction: column;
@@ -50,7 +50,7 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
 
         .control-group {
@@ -61,7 +61,7 @@
         }
 
         label {
-            font-weight: bold;
+            font-weight: 500;
             font-size: 0.9rem;
             color: var(--secondary-text-color);
             width: 140px; /* Fixed width for labels */
@@ -70,7 +70,7 @@
         input[type="text"], input[type="number"], select {
             padding: 8px;
             border: 1px solid var(--border-color);
-            border-radius: 4px;
+            border-radius: 8px; /* Rounder inputs */
             flex-grow: 1; /* Allow inputs to fill space */
             background-color: var(--input-bg-color);
             color: var(--text-color);
@@ -86,6 +86,11 @@
             cursor: pointer;
             flex-grow: 1;
             min-width: 200px;
+            appearance: none; /* Remove default arrow */
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23a8c7fa'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 16px;
         }
 
         .model-select-container {
@@ -98,7 +103,7 @@
         .icon-btn {
             background: none;
             border: 1px solid var(--border-color);
-            border-radius: 4px;
+            border-radius: 8px;
             cursor: pointer;
             padding: 6px;
             color: var(--secondary-text-color);
@@ -107,9 +112,10 @@
             justify-content: center;
             transition: background-color 0.2s, color 0.2s;
             height: 35px;
+            width: 35px;
         }
         
-        .icon-btn:hover { background-color: #444; color: white; }
+        .icon-btn:hover { background-color: rgba(255,255,255,0.1); color: white; }
         .icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
         
         /* Refresh icon (SVG) */
@@ -123,34 +129,37 @@
         /* --- Chat Area --- */
         #chat-container {
             flex-grow: 1;
-            padding: 20px;
+            padding: 20px 40px; /* More padding on sides */
             overflow-y: auto; /* Enable scrolling */
             display: flex;
             flex-direction: column;
-            gap: 15px;
+            gap: 25px; /* Larger gap between messages */
             background-color: var(--chat-bg-color);
         }
 
         .message {
-            max-width: 80%;
-            padding: 12px 18px;
-            border-radius: 10px;
-            line-height: 1.5;
+            max-width: 75%; /* Slightly narrower for better readability */
+            padding: 16px 20px;
+            border-radius: 18px; /* Larger border radius */
+            line-height: 1.6;
             word-wrap: break-word;
             position: relative;
-            font-size: 0.95rem;
+            font-size: 1rem;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
         }
 
         .user-message {
             align-self: flex-end;
             background-color: var(--user-bubble-bg);
             color: var(--user-bubble-text);
+            border-bottom-right-radius: 4px; /* Pointy tail */
         }
 
         .model-message {
             align-self: flex-start;
             background-color: var(--model-bubble-bg);
             color: var(--model-bubble-text);
+            border-top-left-radius: 4px; /* Pointy tail */
         }
 
         .error-message {
@@ -159,54 +168,96 @@
             color: var(--error-bubble-text);
             font-weight: bold;
             max-width: 90%;
+            border-radius: 8px;
         }
 
         .message strong {
             display: block;
-            margin-bottom: 6px;
-            font-size: 0.8rem;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            color: var(--accent-color); /* Use accent color for names */
         }
-        .user-message strong { color: #80cbc4; } /* Lighter teal for sender name */
-        .model-message strong { color: var(--accent-color); }
-        .error-message strong { display: none; } /* Hide sender name for errors */
+        .user-message strong { display: none; } /* Hide "You" label */
+        .error-message strong { display: none; }
 
+        /* Basic formatting for model output (e.g., code blocks) */
+        .model-message pre {
+            background-color: var(--code-bg-color);
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin-top: 12px;
+            border: 1px solid #444;
+        }
+
+        .model-message code {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.9rem;
+            color: #e0e0e0;
+            white-space: pre-wrap; /* Ensure long code lines wrap */
+        }
+        
+        .model-message p { margin: 0 0 12px 0; }
+        .model-message p:last-child { margin: 0; }
+        
+        /* Bullet points in model output */
+        .model-message ul, .model-message ol { margin: 0 0 12px 1.2rem; padding: 0; }
+        .model-message li { margin-bottom: 6px; }
+        
+        /* Inline code */
+        .model-message > p > code, 
+        .model-message > li > code {
+            background-color: var(--code-bg-color);
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        /* Scrollbar styling for dark theme */
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: var(--chat-bg-color); border-left: 1px solid var(--border-color);}
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 6px; border: 3px solid var(--chat-bg-color); }
+        ::-webkit-scrollbar-thumb:hover { background: #666; }
 
         /* --- Input Area --- */
         #input-area {
             background-color: var(--header-bg-color);
-            padding: 15px;
+            padding: 20px;
             border-top: 1px solid var(--border-color);
             display: flex;
-            gap: 10px;
+            gap: 15px;
             align-items: flex-start;
         }
 
         #user-input {
             flex-grow: 1;
-            padding: 10px;
+            padding: 12px;
             border: 1px solid var(--border-color);
-            border-radius: 4px;
+            border-radius: 12px;
             resize: none; /* Prevent manual resizing */
-            height: 50px; /* Fixed height */
+            height: 55px; /* Fixed height */
             font-family: inherit;
             background-color: var(--input-bg-color);
             color: var(--text-color);
+            font-size: 1rem;
         }
 
         #user-input:focus {
             outline: none;
             border-color: var(--accent-color);
+            box-shadow: 0 0 0 1px var(--accent-color);
         }
 
         #send-btn {
-            padding: 0 20px;
-            height: 50px;
+            padding: 0 24px;
+            height: 55px;
             background-color: var(--accent-color);
             color: var(--bg-color); /* Dark text on accent */
             border: none;
-            border-radius: 4px;
+            border-radius: 12px;
             cursor: pointer;
-            font-weight: bold;
+            font-weight: 600;
+            font-size: 1rem;
             transition: background-color 0.2s;
         }
 
@@ -219,34 +270,25 @@
             cursor: not-allowed;
             color: #ccc;
         }
-
-        /* Basic formatting for model output (e.g., code blocks) */
-        .model-message pre {
-            background-color: var(--code-bg-color);
-            padding: 10px;
-            border-radius: 4px;
-            overflow-x: auto;
-            margin-top: 10px;
-            border: 1px solid #444;
-        }
-
-        .model-message code {
-            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-            font-size: 0.9rem;
-            color: #e0e0e0;
-        }
         
-        .model-message p { margin: 0 0 10px 0; }
-        .model-message p:last-child { margin: 0; }
-
-        /* Scrollbar styling for dark theme */
-        ::-webkit-scrollbar { width: 10px; }
-        ::-webkit-scrollbar-track { background: var(--chat-bg-color); }
-        ::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; }
-        ::-webkit-scrollbar-thumb:hover { background: #555; }
+        /* Loading indicator for markdown rendering */
+        #markdown-loading {
+            display: none;
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background-color: var(--info-bg-color);
+            color: var(--info-text-color);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            z-index: 1000;
+        }
     </style>
 </head>
 <body>
+
+<div id="markdown-loading">Loading Markdown...</div>
 
 <header>
     <div class="control-group">
@@ -256,6 +298,11 @@
     <div class="control-group">
         <label for="system-prompt-input">System Prompt:</label>
         <input type="text" id="system-prompt-input" value="You are a helpful assistant." placeholder="Enter system prompt..." />
+    </div>
+    <div class="control-group">
+        <label for="history-count-input">Context Window:</label>
+        <input type="number" id="history-count-input" value="4" min="0" step="1" />
+        <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
     </div>
     <div class="control-group">
         <label for="model-select">Select Model:</label>
@@ -275,7 +322,11 @@
     <!-- Messages will appear here -->
     <div class="model-message">
         <strong>System</strong>
-        Welcome to the Gemini API Chat! Paste your API Key above to automatically fetch and save available models.
+        Welcome to the Gemini API Chat (Markdown enabled)! <br><br>
+        1. Paste your API Key above. <br>
+        2. Your available models will load and save automatically. <br>
+        3. Your settings and drafts are also saved. <br><br>
+        Model output will now be formatted using Markdown.
     </div>
 </div>
 
@@ -284,30 +335,49 @@
     <button id="send-btn">Send</button>
 </div>
 
+<!-- Import marked.js for Markdown parsing -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
 <script>
     const chatContainer = document.getElementById('chat-container');
     const userInput = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
     const apiKeyInput = document.getElementById('api-key-input');
     const systemPromptInput = document.getElementById('system-prompt-input');
+    const historyCountInput = document.getElementById('history-count-input');
     const modelSelect = document.getElementById('model-select');
     const refreshModelsBtn = document.getElementById('refresh-models-btn');
+    const markdownLoading = document.getElementById('markdown-loading');
 
     // --- Local Storage Keys ---
-    const STORAGE_KEY_API_KEY = 'gemini_api_key_pers_v2';
-    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_pers_v2';
-    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_pers_v2';
-    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_pers_v2';
-    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_pers_v2';
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_md_v1';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_md_v1';
+    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_md_v1';
+    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_md_v1';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_md_v1';
+    const STORAGE_KEY_AVAILABLE_MODELS = 'gemini_available_models_md_v1';
 
 
     // Array to store chat history for context (in memory)
     let chatHistory = [];
+    
+    // Configure marked.js
+    marked.setOptions({
+        gfm: true, // GitHub Flavored Markdown
+        breaks: true, // Convert '\n' to <br>
+        sanitize: false, // Allow HTML in output (use with caution if inputs are untrusted)
+        highlight: function(code, lang) {
+            // Basic highlighting placeholder (optional: integrate highlight.js for real colors)
+            return code; 
+        }
+    });
+
 
     // --- Initialization: Load settings and models from Local Storage ---
     function loadSettings() {
         apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API_KEY) || '';
         systemPromptInput.value = localStorage.getItem(STORAGE_KEY_SYSTEM_PROMPT) || 'You are a helpful assistant.';
+        historyCountInput.value = localStorage.getItem(STORAGE_KEY_HISTORY_COUNT) || '4';
         userInput.value = localStorage.getItem(STORAGE_KEY_INPUT_DRAFT) || '';
         
         // 1. Load saved models if they exist
@@ -333,6 +403,7 @@
         }
     });
     systemPromptInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_SYSTEM_PROMPT, systemPromptInput.value));
+    historyCountInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_HISTORY_COUNT, historyCountInput.value));
     
     // Save draft input
     userInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_INPUT_DRAFT, userInput.value));
@@ -341,19 +412,23 @@
     modelSelect.addEventListener('change', () => localStorage.setItem(STORAGE_KEY_LAST_WORKING_MODEL, modelSelect.value));
 
 
-    // --- Populate Model Select Dropdown ---
+    // --- Populate Model Select Dropdown (Unfiltered) ---
     function populateModelSelect(models) {
         const lastWorkingModel = localStorage.getItem(STORAGE_KEY_LAST_WORKING_MODEL);
         modelSelect.innerHTML = '<option value="" disabled selected>Select a model...</option>'; // Reset options
 
-        // Filter models to show only those supporting generateContent, which is what this app uses
-        const chatModels = models.filter(model => model.supportedGenerationMethods && model.supportedGenerationMethods.includes('generateContent'));
-        
-        chatModels.sort((a, b) => a.displayName.localeCompare(b.displayName)); // Sort alphabetically
+        // 1. Filter models to show only those supporting generateContent
+        const chatModels = models.filter(model => 
+            model.supportedGenerationMethods && 
+            model.supportedGenerationMethods.includes('generateContent')
+        );
+
+        // Sort alphabetically
+        chatModels.sort((a, b) => a.displayName.localeCompare(b.displayName));
 
         chatModels.forEach(model => {
             const option = document.createElement('option');
-            option.value = model.name.replace('models/', ''); // Value should just be the model ID, e.g., gemini-1.5-flash
+            option.value = model.name.replace('models/', '');
             option.textContent = `${model.displayName} (${model.name.replace('models/', '')})`;
             modelSelect.appendChild(option);
         });
@@ -364,11 +439,15 @@
             if (exists) {
                 modelSelect.value = lastWorkingModel;
             }
+        } else if (chatModels.length > 0) {
+            // Auto-select the first available model if none was previously set
+            modelSelect.value = chatModels[0].name.replace('models/', '');
+            localStorage.setItem(STORAGE_KEY_LAST_WORKING_MODEL, modelSelect.value);
         }
     }
 
 
-    // --- Refresh Models Function (v1) ---
+    // --- Refresh Models Function (v1, Unfiltered) ---
     async function refreshModels(force = false) {
         const apiKey = apiKeyInput.value.trim();
         if (!apiKey) {
@@ -381,6 +460,7 @@
 
         refreshModelsBtn.disabled = true;
         modelSelect.innerHTML = '<option value="" disabled selected>Listing models...</option>';
+        if(force) appendMessage('System', 'Fetching available models from v1 API endpoint...', 'model');
 
         const url = `https://generativelanguage.googleapis.com/v1/models?key=${apiKey}`;
 
@@ -403,7 +483,12 @@
                 
                 // Populate the select dropdown
                 populateModelSelect(data.models);
-                if (force) appendMessage('System', `Successfully refreshed model list (${data.models.filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent')).length} available).`, 'model');
+                
+                if (force) {
+                    const availableCount = modelSelect.options.length - 1;
+                    appendMessage('System', `Successfully refreshed model list. (${availableCount} models available for generation).`, 'model');
+                    console.log('Full API Model List:', data.models); // Log to console for debugging
+                }
 
             } else {
                 throw new Error('No models found in API response.');
@@ -439,6 +524,7 @@
         const text = userInput.value.trim();
         const systemPrompt = systemPromptInput.value.trim();
         const model = modelSelect.value; // Get selected model from dropdown
+        const historyTurns = parseInt(historyCountInput.value) || 0;
 
         if (!apiKey) {
             appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
@@ -458,11 +544,12 @@
         sendBtn.textContent = 'Thinking...';
         modelSelect.disabled = true; // Disable controls during request
         refreshModelsBtn.disabled = true;
+        historyCountInput.disabled = true;
 
-        // 2. Construct the conversation history
-        const relevantHistory = chatHistory.slice(); // Send all history turns for simplicity
+        // 2. Construct the conversation history based on settings
+        const relevantHistory = chatHistory.slice(-historyTurns * 2); 
 
-        // 3. Construct the payload
+        // 3. Construct the payload using the dedicated top-level system_instruction field
         const requestBody = {
             contents: relevantHistory.concat([{ role: 'user', parts: [{ text: text }] }])
         };
@@ -489,7 +576,7 @@
                 const errorMsg = data.error ? `API Error ${data.error.code}: ${data.error.message}` : 'Unknown API error';
                 
                 if (data.error && data.error.code === 404) {
-                    throw new Error(`404 Error: Model "${model}" not found or not supported for generateContent at v1 endpoint.\n\nTry clicking the Refresh button next to the dropdown to select a new, supported model from the updated list.\n\nCheck browser console (F12 -> Console) for exact URL: ${url}`);
+                    throw new Error(`404 Error: Model "${model}" not found or not supported for generateContent at v1 endpoint.\n\nThis model has likely been retired or is not available for your key.\n\nTry clicking the Refresh button next to the dropdown to select a different, supported model from the updated list.\n\nCheck browser console (F12 -> Console) for exact URL: ${url}`);
                 }
                 
                 throw new Error(errorMsg);
@@ -499,7 +586,7 @@
             if (data.candidates && data.candidates[0].content.parts[0].text) {
                 const modelText = data.candidates[0].content.parts[0].text;
                 
-                // 5. Add model response to UI
+                // 5. Add model response to UI (now formatted with Markdown)
                 appendMessage('Gemini', modelText, 'model');
 
                 // 6. Update internal history
@@ -519,6 +606,7 @@
             sendBtn.textContent = 'Send';
             modelSelect.disabled = false;
             refreshModelsBtn.disabled = false;
+            historyCountInput.disabled = false;
             userInput.focus();
         }
     }
@@ -534,11 +622,24 @@
         senderStrong.textContent = sender;
         messageDiv.appendChild(senderStrong);
 
-        // Simple formatting for code blocks
-        let formattedText = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-        
         const textContent = document.createElement('div');
-        textContent.innerHTML = formattedText; 
+        
+        if (type === 'model') {
+            // Render Markdown for model messages
+            markdownLoading.style.display = 'block';
+            try {
+                // Use marked.js to parse the text content into an HTML string
+                textContent.innerHTML = marked.parse(text);
+            } catch (e) {
+                console.error('Markdown Parsing Error:', e);
+                textContent.textContent = text; // Fallback to raw text if parsing fails
+            }
+            markdownLoading.style.display = 'none';
+        } else {
+            // Just use textContent for user messages and errors to avoid XSS or formatting issues
+            textContent.textContent = text;
+        }
+        
         messageDiv.appendChild(textContent);
 
         chatContainer.appendChild(messageDiv);
