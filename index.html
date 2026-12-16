@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini API Chat (Dark)</title>
+    <style>
+        /* --- Dark Theme Variables --- */
+        :root {
+            --bg-color: #121212;
+            --chat-bg-color: #1e1e1e;
+            --header-bg-color: #252525;
+            --text-color: #e0e0e0;
+            --secondary-text-color: #aaaaaa;
+            
+            --user-bubble-bg: #004d40; /* Dark teal */
+            --user-bubble-text: #e0f2f1;
+            
+            --model-bubble-bg: #2c2c2c;
+            --model-bubble-text: #e0e0e0;
+            
+            --error-bubble-bg: #b71c1c;
+            --error-bubble-text: #ffcdd2;
+            
+            --border-color: #333;
+            --input-bg-color: #2a2a2a;
+            --accent-color: #00bcd4; /* Cyan accent */
+            --accent-hover-color: #26c6da;
+            
+            --code-bg-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        /* --- Header & Controls --- */
+        header {
+            background-color: var(--header-bg-color);
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .control-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        label {
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: var(--secondary-text-color);
+            width: 130px; /* Fixed width for labels */
+        }
+
+        input[type="text"], input[type="number"] {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            flex-grow: 1; /* Allow inputs to fill space */
+            background-color: var(--input-bg-color);
+            color: var(--text-color);
+        }
+
+        input[type="number"] {
+            width: 60px; /* Fixed width for number input */
+            flex-grow: 0;
+        }
+
+        /* --- Chat Area --- */
+        #chat-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto; /* Enable scrolling */
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background-color: var(--chat-bg-color);
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 18px;
+            border-radius: 10px;
+            line-height: 1.5;
+            word-wrap: break-word;
+            position: relative;
+            font-size: 0.95rem;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            background-color: var(--user-bubble-bg);
+            color: var(--user-bubble-text);
+        }
+
+        .model-message {
+            align-self: flex-start;
+            background-color: var(--model-bubble-bg);
+            color: var(--model-bubble-text);
+        }
+
+        .error-message {
+            align-self: center; /* Center errors */
+            background-color: var(--error-bubble-bg);
+            color: var(--error-bubble-text);
+            font-weight: bold;
+        }
+
+        .message strong {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+        }
+        .user-message strong { color: #80cbc4; } /* Lighter teal for sender name */
+        .model-message strong { color: var(--accent-color); }
+        .error-message strong { display: none; } /* Hide sender name for errors */
+
+
+        /* --- Input Area --- */
+        #input-area {
+            background-color: var(--header-bg-color);
+            padding: 15px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+        }
+
+        #user-input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            resize: none; /* Prevent manual resizing */
+            height: 50px; /* Fixed height */
+            font-family: inherit;
+            background-color: var(--input-bg-color);
+            color: var(--text-color);
+        }
+
+        #user-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        #send-btn {
+            padding: 0 20px;
+            background-color: var(--accent-color);
+            color: var(--bg-color); /* Dark text on accent */
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        #send-btn:hover {
+            background-color: var(--accent-hover-color);
+        }
+
+        #send-btn:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+            color: #ccc;
+        }
+
+        /* Basic formatting for model output (e.g., code blocks) */
+        .model-message pre {
+            background-color: var(--code-bg-color);
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin-top: 10px;
+            border: 1px solid #444;
+        }
+
+        .model-message code {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: #e0e0e0;
+        }
+        
+        .model-message p { margin: 0 0 10px 0; }
+        .model-message p:last-child { margin: 0; }
+
+        /* Scrollbar styling for dark theme */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: var(--chat-bg-color); }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="control-group">
+        <label for="api-key-input">Gemini API Key:</label>
+        <input type="text" id="api-key-input" placeholder="Paste your API Key here" />
+    </div>
+    <div class="control-group">
+        <label for="system-prompt-input">System Prompt:</label>
+        <input type="text" id="system-prompt-input" value="You are a helpful assistant." placeholder="Enter system prompt..." />
+    </div>
+    <div class="control-group">
+        <label for="history-count-input">Context Window:</label>
+        <input type="number" id="history-count-input" value="2" min="0" step="1" />
+        <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
+    </div>
+</header>
+
+<div id="chat-container">
+    <!-- Messages will appear here -->
+    <div class="model-message">
+        <strong>System</strong>
+        Welcome to the Dark Gemini Chat! Your settings and drafts are saved locally.
+    </div>
+</div>
+
+<div id="input-area">
+    <textarea id="user-input" placeholder="Type your message here... (Shift+Enter for newline)"></textarea>
+    <button id="send-btn">Send</button>
+</div>
+
+<script>
+    const chatContainer = document.getElementById('chat-container');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const apiKeyInput = document.getElementById('api-key-input');
+    const systemPromptInput = document.getElementById('system-prompt-input');
+    const historyCountInput = document.getElementById('history-count-input');
+
+    // --- Local Storage Keys ---
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_dark';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_dark';
+    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_dark';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_dark';
+
+    // Array to store chat history for context (in memory)
+    let chatHistory = [];
+
+    // --- Initialization: Load settings from Local Storage ---
+    function loadSettings() {
+        apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API_KEY) || '';
+        systemPromptInput.value = localStorage.getItem(STORAGE_KEY_SYSTEM_PROMPT) || 'You are a helpful assistant.';
+        historyCountInput.value = localStorage.getItem(STORAGE_KEY_HISTORY_COUNT) || '2';
+        userInput.value =
