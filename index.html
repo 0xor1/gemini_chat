@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini API Chat (Dark)</title>
+    <title>Gemini API Chat (Dedicated Sys Prompt)</title>
     <style>
         /* --- Dark Theme Variables --- */
         :root {
@@ -225,7 +225,7 @@
     <!-- Messages will appear here -->
     <div class="model-message">
         <strong>System</strong>
-        Welcome to the Dark Gemini Chat! Your settings and drafts are saved locally.
+        Welcome to the Dark Gemini Chat (Dedicated System Prompt edition)! Your settings and drafts are saved locally.
     </div>
 </div>
 
@@ -243,10 +243,10 @@
     const historyCountInput = document.getElementById('history-count-input');
 
     // --- Local Storage Keys ---
-    const STORAGE_KEY_API_KEY = 'gemini_api_key_dark';
-    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_dark';
-    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_dark';
-    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_dark';
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_ded_sys';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_ded_sys';
+    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_ded_sys';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_ded_sys';
 
     // Array to store chat history for context (in memory)
     let chatHistory = [];
@@ -265,7 +265,7 @@
     systemPromptInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_SYSTEM_PROMPT, systemPromptInput.value));
     historyCountInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_HISTORY_COUNT, historyCountInput.value));
     
-    // Save draft input (debounced slightly for better performance, but on input is usually fine for small drafts)
+    // Save draft input
     userInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_INPUT_DRAFT, userInput.value));
 
 
@@ -282,6 +282,8 @@
     async function sendMessage() {
         const apiKey = apiKeyInput.value.trim();
         const text = userInput.value.trim();
+        const systemPrompt = systemPromptInput.value.trim();
+        const historyTurns = parseInt(historyCountInput.value) || 0;
 
         if (!apiKey) {
             appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
@@ -297,30 +299,22 @@
         sendBtn.textContent = 'Thinking...';
 
         // 2. Construct the conversation history based on settings
-        const historyTurns = parseInt(historyCountInput.value) || 0;
-        
         // Filter history to only include the requested number of turns (user/model pairs)
-        // Since chatHistory stores [user, model, user, model], we take the last (historyTurns * 2) items.
         const relevantHistory = chatHistory.slice(-historyTurns * 2); 
 
-        // Construct the contents array for the API request
-        const contents = [];
+        // 3. Construct the payload using the dedicated top-level system_instruction field
+        const requestBody = {
+            contents: relevantHistory.concat([{ role: 'user', parts: [{ text: text }] }])
+        };
 
-        // A. Add the System Prompt as a "user" message at the start of the current turn (Gemini API convention for system instructions)
-        const systemPrompt = systemPromptInput.value.trim();
+        // Add system_instruction only if it's not empty
         if (systemPrompt) {
-             contents.push({ role: 'user', parts: [{ text: `SYSTEM INSTRUCTION: ${systemPrompt}`}] });
+            requestBody.system_instruction = {
+                parts: [{ text: systemPrompt }]
+            };
         }
 
-        // B. Add the retrieved conversation history
-        contents.push(...relevantHistory);
-
-        // C. Add the current user message
-        contents.push({ role: 'user', parts: [{ text: text }] });
-
-
-        // 3. Call the Gemini API
-        // Using gemini-1.5-flash for speed and cost efficiency
+        // 4. Call the Gemini API
         const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
         try {
@@ -329,10 +323,7 @@
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ 
-                    contents: contents,
-                    // Optional: generationConfig: { temperature: 0.7 }
-                })
+                body: JSON.stringify(requestBody)
             });
 
             const data = await response.json();
@@ -347,15 +338,12 @@
             if (data.candidates && data.candidates[0].content.parts[0].text) {
                 const modelText = data.candidates[0].content.parts[0].text;
                 
-                // 4. Add model response to UI
+                // 5. Add model response to UI
                 appendMessage('Gemini', modelText, 'model');
 
-                // 5. Update internal history (only add the latest user/model interaction pair)
+                // 6. Update internal history
                 chatHistory.push({ role: 'user', parts: [{ text: text }] });
                 chatHistory.push({ role: 'model', parts: [{ text: modelText }] });
-
-                // Optional: Limit local history size to prevent memory issues over very long chats
-                // if (chatHistory.length > 50) chatHistory = chatHistory.slice(-50);
 
             } else {
                 throw new Error('Invalid response structure from API.');
@@ -383,17 +371,10 @@
         senderStrong.textContent = sender;
         messageDiv.appendChild(senderStrong);
 
-        // Simple formatting for code blocks (basic regex for ```lang ... ```)
-        // This is very basic and doesn't handle complex markdown perfectly, but works for simple code.
+        // Simple formatting for code blocks
         const formattedText = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
         
-        // For model messages, we can interpret newlines as <br> or wrap in <p> for better spacing.
-        // Simple approach: wrap raw text in <p> tags, except for code blocks.
-        // First, mask the code blocks, then process paragraphs, then unmask code blocks. (Skipped for brevity, using direct innerHTML for now).
-        
         const textContent = document.createElement('div');
-        // Using <pre><code> for code and simple newlines for text in this basic implementation.
-        // For better markdown support, a library like marked.js would be needed.
         textContent.innerHTML = formattedText; 
         messageDiv.appendChild(textContent);
 
