@@ -256,4 +256,155 @@
         apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API_KEY) || '';
         systemPromptInput.value = localStorage.getItem(STORAGE_KEY_SYSTEM_PROMPT) || 'You are a helpful assistant.';
         historyCountInput.value = localStorage.getItem(STORAGE_KEY_HISTORY_COUNT) || '2';
-        userInput.value =
+        userInput.value = localStorage.getItem(STORAGE_KEY_INPUT_DRAFT) || '';
+    }
+    loadSettings();
+
+    // --- Save settings on change ---
+    apiKeyInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_API_KEY, apiKeyInput.value));
+    systemPromptInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_SYSTEM_PROMPT, systemPromptInput.value));
+    historyCountInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_HISTORY_COUNT, historyCountInput.value));
+    
+    // Save draft input (debounced slightly for better performance, but on input is usually fine for small drafts)
+    userInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_INPUT_DRAFT, userInput.value));
+
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    // Allow sending with Enter key (Shift+Enter for newline)
+    userInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault(); // Prevents newline
+            sendMessage();
+        }
+    });
+
+    async function sendMessage() {
+        const apiKey = apiKeyInput.value.trim();
+        const text = userInput.value.trim();
+
+        if (!apiKey) {
+            appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
+            return;
+        }
+        if (!text) return;
+
+        // 1. Add user message to UI
+        appendMessage('You', text, 'user');
+        userInput.value = ''; // Clear input
+        localStorage.removeItem(STORAGE_KEY_INPUT_DRAFT); // Clear draft on send
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Thinking...';
+
+        // 2. Construct the conversation history based on settings
+        const historyTurns = parseInt(historyCountInput.value) || 0;
+        
+        // Filter history to only include the requested number of turns (user/model pairs)
+        // Since chatHistory stores [user, model, user, model], we take the last (historyTurns * 2) items.
+        const relevantHistory = chatHistory.slice(-historyTurns * 2); 
+
+        // Construct the contents array for the API request
+        const contents = [];
+
+        // A. Add the System Prompt as a "user" message at the start of the current turn (Gemini API convention for system instructions)
+        const systemPrompt = systemPromptInput.value.trim();
+        if (systemPrompt) {
+             contents.push({ role: 'user', parts: [{ text: `SYSTEM INSTRUCTION: ${systemPrompt}`}] });
+        }
+
+        // B. Add the retrieved conversation history
+        contents.push(...relevantHistory);
+
+        // C. Add the current user message
+        contents.push({ role: 'user', parts: [{ text: text }] });
+
+
+        // 3. Call the Gemini API
+        // Using gemini-1.5-flash for speed and cost efficiency
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`;
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ 
+                    contents: contents,
+                    // Optional: generationConfig: { temperature: 0.7 }
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                // Handle API errors
+                const errorMsg = data.error ? `${data.error.code}: ${data.error.message}` : 'Unknown API error';
+                throw new Error(errorMsg);
+            }
+
+            // Extract model response text
+            if (data.candidates && data.candidates[0].content.parts[0].text) {
+                const modelText = data.candidates[0].content.parts[0].text;
+                
+                // 4. Add model response to UI
+                appendMessage('Gemini', modelText, 'model');
+
+                // 5. Update internal history (only add the latest user/model interaction pair)
+                chatHistory.push({ role: 'user', parts: [{ text: text }] });
+                chatHistory.push({ role: 'model', parts: [{ text: modelText }] });
+
+                // Optional: Limit local history size to prevent memory issues over very long chats
+                // if (chatHistory.length > 50) chatHistory = chatHistory.slice(-50);
+
+            } else {
+                throw new Error('Invalid response structure from API.');
+            }
+
+        } catch (error) {
+            console.error('API Error:', error);
+            appendMessage('Error', error.message, 'error');
+        } finally {
+            // Re-enable input
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Send';
+            userInput.focus();
+        }
+    }
+
+    function appendMessage(sender, text, type) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message');
+        if (type === 'user') messageDiv.classList.add('user-message');
+        if (type === 'model') messageDiv.classList.add('model-message');
+        if (type === 'error') messageDiv.classList.add('error-message');
+
+        const senderStrong = document.createElement('strong');
+        senderStrong.textContent = sender;
+        messageDiv.appendChild(senderStrong);
+
+        // Simple formatting for code blocks (basic regex for ```lang ... ```)
+        // This is very basic and doesn't handle complex markdown perfectly, but works for simple code.
+        const formattedText = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+        
+        // For model messages, we can interpret newlines as <br> or wrap in <p> for better spacing.
+        // Simple approach: wrap raw text in <p> tags, except for code blocks.
+        // First, mask the code blocks, then process paragraphs, then unmask code blocks. (Skipped for brevity, using direct innerHTML for now).
+        
+        const textContent = document.createElement('div');
+        // Using <pre><code> for code and simple newlines for text in this basic implementation.
+        // For better markdown support, a library like marked.js would be needed.
+        textContent.innerHTML = formattedText; 
+        messageDiv.appendChild(textContent);
+
+        chatContainer.appendChild(messageDiv);
+        // Scroll to bottom smoothly
+        chatContainer.scrollTo({
+            top: chatContainer.scrollHeight,
+            behavior: 'smooth'
+        });
+    }
+</script>
+
+</body>
+</html>
