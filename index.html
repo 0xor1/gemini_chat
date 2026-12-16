@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gemini API Chat (Dedicated Sys Prompt)</title>
+    <title>Gemini API Chat (Model Lister)</title>
     <style>
         /* --- Dark Theme Variables --- */
         :root {
@@ -28,6 +28,8 @@
             --accent-hover-color: #26c6da;
             
             --code-bg-color: #333;
+            --info-bg-color: #fff3cd;
+            --info-text-color: #856404;
         }
 
         body {
@@ -62,22 +64,50 @@
             font-weight: bold;
             font-size: 0.9rem;
             color: var(--secondary-text-color);
-            width: 130px; /* Fixed width for labels */
+            width: 140px; /* Fixed width for labels */
         }
 
-        input[type="text"], input[type="number"] {
+        input[type="text"], input[type="number"], select {
             padding: 8px;
             border: 1px solid var(--border-color);
             border-radius: 4px;
             flex-grow: 1; /* Allow inputs to fill space */
             background-color: var(--input-bg-color);
             color: var(--text-color);
+            font-family: inherit;
         }
 
         input[type="number"] {
             width: 60px; /* Fixed width for number input */
             flex-grow: 0;
         }
+        
+        select {
+            cursor: pointer;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .header-btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        
+        #list-models-btn {
+            background-color: #555;
+            color: white;
+        }
+        #list-models-btn:hover { background-color: #666; }
+        #list-models-btn:disabled { background-color: #333; cursor: not-allowed; color: #888; }
+
 
         /* --- Chat Area --- */
         #chat-container {
@@ -117,6 +147,7 @@
             background-color: var(--error-bubble-bg);
             color: var(--error-bubble-text);
             font-weight: bold;
+            max-width: 90%;
         }
 
         .message strong {
@@ -136,6 +167,7 @@
             border-top: 1px solid var(--border-color);
             display: flex;
             gap: 10px;
+            align-items: flex-start;
         }
 
         #user-input {
@@ -157,6 +189,7 @@
 
         #send-btn {
             padding: 0 20px;
+            height: 50px;
             background-color: var(--accent-color);
             color: var(--bg-color); /* Dark text on accent */
             border: none;
@@ -200,6 +233,42 @@
         ::-webkit-scrollbar-track { background: var(--chat-bg-color); }
         ::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; }
         ::-webkit-scrollbar-thumb:hover { background: #555; }
+        
+        /* Table styling for model list */
+        .model-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+        .model-table th, .model-table td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #444;
+        }
+        .model-table th {
+            background-color: #333;
+            color: var(--text-color);
+        }
+        .model-table tr:last-child td { border-bottom: none; }
+        .model-table td code {
+            background-color: #444;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        .supported-methods {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .method-tag {
+            background-color: #00695c; /* Teal tag */
+            color: #e0f2f1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
 
     </style>
 </head>
@@ -215,9 +284,14 @@
         <input type="text" id="system-prompt-input" value="You are a helpful assistant." placeholder="Enter system prompt..." />
     </div>
     <div class="control-group">
-        <label for="history-count-input">Context Window:</label>
-        <input type="number" id="history-count-input" value="2" min="0" step="1" />
-        <span style="font-size: 0.8rem; color: var(--secondary-text-color);">(Number of previous turns to send)</span>
+        <label for="model-select">Select Model:</label>
+        <select id="model-select">
+            <option value="" disabled selected>Enter API Key and click "List Models"</option>
+        </select>
+    </div>
+    <div class="control-group header-buttons">
+        <button id="list-models-btn" class="header-btn" onclick="listAvailableModels()">List Models (v1)</button>
+        <span style="font-size: 0.8rem; color: var(--secondary-text-color);">Check console (F12) for full details.</span>
     </div>
 </header>
 
@@ -225,7 +299,12 @@
     <!-- Messages will appear here -->
     <div class="model-message">
         <strong>System</strong>
-        Welcome to the Dark Gemini Chat (Dedicated System Prompt edition)! Your settings and drafts are saved locally.
+        Welcome to the Gemini API Chat! This tool now allows you to dynamically list available models from the Gemini API (v1).<br><br>
+        1. Paste your API Key above.<br>
+        2. Click "List Models (v1)".<br>
+        3. Select a model from the dropdown that appears.<br>
+        4. Start chatting.<br><br>
+        Note: The model previously used (`gemini-1.5-flash`) was deprecated in API v1, causing the 404 error. You must select a currently active model from the list below.
     </div>
 </div>
 
@@ -240,22 +319,25 @@
     const sendBtn = document.getElementById('send-btn');
     const apiKeyInput = document.getElementById('api-key-input');
     const systemPromptInput = document.getElementById('system-prompt-input');
-    const historyCountInput = document.getElementById('history-count-input');
+    const modelSelect = document.getElementById('model-select');
+    const listModelsBtn = document.getElementById('list-models-btn');
 
     // --- Local Storage Keys ---
-    const STORAGE_KEY_API_KEY = 'gemini_api_key_ded_sys';
-    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_ded_sys';
-    const STORAGE_KEY_HISTORY_COUNT = 'gemini_history_count_ded_sys';
-    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_ded_sys';
+    const STORAGE_KEY_API_KEY = 'gemini_api_key_v1_list';
+    const STORAGE_KEY_SYSTEM_PROMPT = 'gemini_system_prompt_v1_list';
+    const STORAGE_KEY_LAST_WORKING_MODEL = 'gemini_last_working_model_v1_list';
+    const STORAGE_KEY_INPUT_DRAFT = 'gemini_input_draft_v1_list';
 
     // Array to store chat history for context (in memory)
     let chatHistory = [];
+    
+    // Global variable to store fetched models
+    let availableModels = [];
 
     // --- Initialization: Load settings from Local Storage ---
     function loadSettings() {
         apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API_KEY) || '';
         systemPromptInput.value = localStorage.getItem(STORAGE_KEY_SYSTEM_PROMPT) || 'You are a helpful assistant.';
-        historyCountInput.value = localStorage.getItem(STORAGE_KEY_HISTORY_COUNT) || '2';
         userInput.value = localStorage.getItem(STORAGE_KEY_INPUT_DRAFT) || '';
     }
     loadSettings();
@@ -263,18 +345,115 @@
     // --- Save settings on change ---
     apiKeyInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_API_KEY, apiKeyInput.value));
     systemPromptInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_SYSTEM_PROMPT, systemPromptInput.value));
-    historyCountInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_HISTORY_COUNT, historyCountInput.value));
     
     // Save draft input
     userInput.addEventListener('input', () => localStorage.setItem(STORAGE_KEY_INPUT_DRAFT, userInput.value));
+    
+    // Save selected model
+    modelSelect.addEventListener('change', () => localStorage.setItem(STORAGE_KEY_LAST_WORKING_MODEL, modelSelect.value));
+
+    // --- List Models Function (v1) ---
+    async function listAvailableModels() {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey) {
+            appendMessage('Error', 'Please enter your Gemini API Key in the header to list models.', 'error');
+            return;
+        }
+        
+        listModelsBtn.disabled = true;
+        listModelsBtn.textContent = 'Listing Models...';
+        modelSelect.innerHTML = '<option value="" disabled selected>Listing models...</option>';
+        appendMessage('System', 'Attempting to list models from the v1 API endpoint...', 'model');
+
+        const url = `https://generativelanguage.googleapis.com/v1/models?key=${apiKey}`;
+        console.log(`Fetching models from: ${url}`);
+
+        try {
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                const errorMsg = data.error ? `API Error ${data.error.code}: ${data.error.message}` : 'Unknown API error while listing models.';
+                throw new Error(errorMsg);
+            }
+
+            if (data.models && Array.isArray(data.models) && data.models.length > 0) {
+                availableModels = data.models;
+                
+                // Populate the select dropdown
+                modelSelect.innerHTML = '<option value="" disabled selected>Select a model...</option>';
+                
+                // Filter models to show only those supporting generateContent, which is what this app uses
+                const chatModels = availableModels.filter(model => model.supportedGenerationMethods && model.supportedGenerationMethods.includes('generateContent'));
+                
+                chatModels.sort((a, b) => a.displayName.localeCompare(b.displayName)); // Sort alphabetically by displayName
+
+                chatModels.forEach(model => {
+                    const option = document.createElement('option');
+                    option.value = model.name.replace('models/', ''); // Value should just be the model ID, e.g., gemini-1.5-flash
+                    option.textContent = `${model.displayName} (${model.name.replace('models/', '')})`;
+                    modelSelect.appendChild(option);
+                });
+
+                // Restore previously selected model if it exists in the new list
+                const lastWorkingModel = localStorage.getItem(STORAGE_KEY_LAST_WORKING_MODEL);
+                if (lastWorkingModel) {
+                    const exists = chatModels.some(m => m.name.replace('models/', '') === lastWorkingModel);
+                    if (exists) {
+                        modelSelect.value = lastWorkingModel;
+                    }
+                }
+                
+                // Also display the full list in the chat for inspection
+                displayModelListInChat(chatModels);
+                appendMessage('System', `Successfully listed ${chatModels.length} models that support content generation. Select one from the dropdown to begin chatting.`, 'model');
+
+            } else {
+                throw new Error('No models found in API response.');
+            }
+
+        } catch (error) {
+            console.error('Model Listing Error:', error);
+            appendMessage('Model Listing Error', error.message, 'error');
+            modelSelect.innerHTML = '<option value="" disabled selected>Error listing models. Check API key and console.</option>';
+        } finally {
+            listModelsBtn.disabled = false;
+            listModelsBtn.textContent = 'List Models (v1)';
+        }
+    }
+    
+    function displayModelListInChat(models) {
+        let htmlContent = '<p>Here is a list of models available for content generation in API v1. Select your desired model from the dropdown menu above.</p>';
+        htmlContent += '<table class="model-table">';
+        htmlContent += '<thead><tr><th>Display Name</th><th>Model ID</th><th>Description</th><th>Supported Methods</th></tr></thead>';
+        htmlContent += '<tbody>';
+        
+        models.forEach(model => {
+            htmlContent += `<tr>`;
+            htmlContent += `<td><strong>${model.displayName}</strong></td>`;
+            htmlContent += `<td><code>${model.name.replace('models/', '')}</code></td>`;
+            htmlContent += `<td>${model.description || ''}</td>`;
+            htmlContent += `<td><div class="supported-methods">${model.supportedGenerationMethods.map(m => `<span class="method-tag">${m}</span>`).join('')}</div></td>`;
+            htmlContent += `</tr>`;
+        });
+        
+        htmlContent += '</tbody></table>';
+        appendMessage('Available Models (v1)', htmlContent, 'model');
+    }
 
 
     sendBtn.addEventListener('click', sendMessage);
 
-    // Allow sending with Enter key (Shift+Enter for newline)
+    // Allow sending with Enter key
     userInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault(); // Prevents newline
+            e.preventDefault();
             sendMessage();
         }
     });
@@ -283,10 +462,14 @@
         const apiKey = apiKeyInput.value.trim();
         const text = userInput.value.trim();
         const systemPrompt = systemPromptInput.value.trim();
-        const historyTurns = parseInt(historyCountInput.value) || 0;
+        const model = modelSelect.value; // Get selected model from dropdown
 
         if (!apiKey) {
             appendMessage('Error', 'Please enter your Gemini API Key in the header.', 'error');
+            return;
+        }
+        if (!model) {
+            appendMessage('Error', 'Please list models and select one from the dropdown menu.', 'error');
             return;
         }
         if (!text) return;
@@ -297,25 +480,25 @@
         localStorage.removeItem(STORAGE_KEY_INPUT_DRAFT); // Clear draft on send
         sendBtn.disabled = true;
         sendBtn.textContent = 'Thinking...';
+        modelSelect.disabled = true; // Disable model select during request
+        listModelsBtn.disabled = true; // Disable list models button
 
-        // 2. Construct the conversation history based on settings
-        // Filter history to only include the requested number of turns (user/model pairs)
-        const relevantHistory = chatHistory.slice(-historyTurns * 2); 
+        // 2. Construct the conversation history (send entire history for simplicity in this version)
+        const relevantHistory = chatHistory.slice(); // Send all history turns
 
         // 3. Construct the payload using the dedicated top-level system_instruction field
         const requestBody = {
             contents: relevantHistory.concat([{ role: 'user', parts: [{ text: text }] }])
         };
 
-        // Add system_instruction only if it's not empty
         if (systemPrompt) {
             requestBody.system_instruction = {
                 parts: [{ text: systemPrompt }]
             };
         }
 
-        // 4. Call the Gemini API
-        const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+        // 4. Call the Gemini API v1
+        const url = `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${apiKey}`;
 
         try {
             const response = await fetch(url, {
@@ -329,8 +512,12 @@
             const data = await response.json();
 
             if (!response.ok) {
-                // Handle API errors
-                const errorMsg = data.error ? `${data.error.code}: ${data.error.message}` : 'Unknown API error';
+                const errorMsg = data.error ? `API Error ${data.error.code}: ${data.error.message}` : 'Unknown API error';
+                
+                if (data.error && data.error.code === 404) {
+                    throw new Error(`404 Error: Model "${model}" not found or not supported for generateContent at v1 endpoint.\n\nTry clicking "List Models (v1)" to select a new, supported model from the updated list.\n\nCheck browser console (F12 -> Console) for exact URL: ${url}`);
+                }
+                
                 throw new Error(errorMsg);
             }
 
@@ -346,16 +533,18 @@
                 chatHistory.push({ role: 'model', parts: [{ text: modelText }] });
 
             } else {
-                throw new Error('Invalid response structure from API.');
+                throw new Error('Invalid response structure from API. Check console for full response.');
             }
 
         } catch (error) {
-            console.error('API Error:', error);
-            appendMessage('Error', error.message, 'error');
+            console.error('Gemini API Error:', error);
+            appendMessage('API Connection Error', error.message, 'error');
         } finally {
-            // Re-enable input
+            // Re-enable controls
             sendBtn.disabled = false;
             sendBtn.textContent = 'Send';
+            modelSelect.disabled = false;
+            listModelsBtn.disabled = false;
             userInput.focus();
         }
     }
@@ -372,7 +561,7 @@
         messageDiv.appendChild(senderStrong);
 
         // Simple formatting for code blocks
-        const formattedText = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+        let formattedText = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
         
         const textContent = document.createElement('div');
         textContent.innerHTML = formattedText; 
